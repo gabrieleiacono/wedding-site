@@ -10,7 +10,6 @@ import * as THREE from '../vendor/three.module.min.js'; // by path, not an impor
 import { makeInk } from './ink.js';
 import { ROOM, box } from './room.js';
 import * as A from './keepsakes-art.js';
-import * as R from './rg-posters-art.js';
 
 const tex = (c, o = {}) => {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
@@ -54,40 +53,33 @@ export function buildPrints(room) {
 // Above the TV, the pictures as given: on the left The Matrix's one-sheet (50 × 75) in black, on the right
 // their Moomin print (Moomintroll and Snorkmaiden hugging among the daisies, 50 × 70, cream border and all)
 // in a thin light-oak frame like the window's and the door's.
-// Then six Roland-Garros posters, redrawn by hand (rg-posters-art.js) on a white mount in light oak, the
-// newest in black: past the clock the 2025 one, Miró's 1991 and Folon's 1982 (east wall); Adami's 1980,
-// the first of them all, above the phone table, Aillaud's 1984 past the door and Arroyo's 1981, Borg from
-// behind, in the corner by the wooden racket (west wall). A tap on any of them takes you up to it.
+// Then six of the official Roland-Garros posters: pictures of the originals on a white mount
+// (tools/build-rg-posters.py), a little narrower (44 cm), in light oak, the newest in black. Past the
+// clock the 2025 one, Miró's 1991 and Folon's 1982 (east wall); Adami's 1980, the first of them all,
+// above the phone table, then Aillaud's 1984 past the door and Arroyo's 1981, Borg from behind, towards
+// the racket (west wall). All of them stop short of the bookshelf, so it never gets in the way when a tap
+// takes you up to one.
 const OAK = ['#C99A5E', { wash: 0.88, hatch: 0.35 }], BLACK = ['#24201C', { wash: 0.9 }];
 const POSTERS = [
   { id: 'matrix', url: 'assets/posters/matrix.jpg', ratio: 2250 / 1500, wall: 'E', z: -0.952, until: '#16301E', frame: BLACK }, // 1066 × 1600, from 1500 × 2250
   { id: 'moomin', url: 'assets/posters/moomin.jpg', ratio: 2857 / 2000, wall: 'E', z: -0.288, until: '#F2EBE3', frame: OAK }, // 1120 × 1600, from 2000 × 2857
-  { id: 'rg2025', draw: R.mathieu2025, wall: 'E', z: 1.0, frame: BLACK },
-  { id: 'rg1991', draw: R.miro1991, wall: 'E', z: 1.664, frame: OAK },
-  { id: 'rg1982', draw: R.folon1982, wall: 'E', z: 2.328, frame: OAK },
-  { id: 'rg1980', draw: R.adami1980, wall: 'W', z: -1.12, frame: OAK },
-  { id: 'rg1984', draw: R.aillaud1984, wall: 'W', z: 1.52, frame: OAK },
-  { id: 'rg1981', draw: R.arroyo1981, wall: 'W', z: 2.26, frame: OAK },
+  { id: 'rg2025', url: 'assets/posters/rg-2025.jpg', ratio: 1600 / 1342, wall: 'E', z: 0.911, w: 0.44, until: '#1E3E78', frame: BLACK }, // Marc-Antoine Mathieu
+  { id: 'rg1991', url: 'assets/posters/rg-1991.jpg', ratio: 1600 / 1267, wall: 'E', z: 1.482, w: 0.44, until: '#F4F1EA', frame: OAK }, // Joan Miró
+  { id: 'rg1982', url: 'assets/posters/rg-1982.jpg', ratio: 1600 / 1275, wall: 'E', z: 2.053, w: 0.44, until: '#A9654F', frame: OAK }, // Jean-Michel Folon
+  { id: 'rg1980', url: 'assets/posters/rg-1980.jpg', ratio: 1600 / 1266, wall: 'W', z: -1.12, w: 0.44, until: '#1E78F0', frame: OAK }, // Valerio Adami
+  { id: 'rg1984', url: 'assets/posters/rg-1984.jpg', ratio: 1600 / 1279, wall: 'W', z: 1.35, w: 0.44, until: '#E9783A', frame: OAK }, // Gilles Aillaud
+  { id: 'rg1981', url: 'assets/posters/rg-1981.jpg', ratio: 1600 / 1258, wall: 'W', z: 1.98, w: 0.44, until: '#F1DCC0', frame: OAK }, // Eduardo Arroyo
 ];
-const HAND_FONTS = ['500 40px Caveat', '400 40px "Archivo Narrow"', '700 40px "Archivo Narrow"'];
 export function buildPosters(room) {
-  const w = 0.5, f = 0.022, mid = 1.7; // the shared centre line: 5 cm below the clock's centre (tv.js)
-  const redraw = [];
+  const f = 0.022, mid = 1.7; // the shared centre line: 5 cm below the clock's centre (tv.js)
   const posters = POSTERS.map((p) => {
     const g = new THREE.Group(); room.add(g);
-    let mat, ratio = p.ratio;
-    if (p.url) {
-      mat = makeInk({ color: p.until, wash: 1, hatch: 0.12, lift: 0 }); // its main colour until the picture arrives
-      new THREE.TextureLoader().load(p.url, (t) => {
-        t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
-        mat.map = t; mat.color.set('#ffffff'); mat.needsUpdate = true;
-      });
-    } else {
-      const c = p.draw(), t = tex(c); ratio = c.height / c.width;
-      mat = makeInk({ color: '#ffffff', wash: 0.96, map: t, hatch: 0.16, lift: 0.04 });
-      redraw.push(() => { t.image = p.draw(); t.needsUpdate = true; });
-    }
-    const h = w * ratio;
+    const mat = makeInk({ color: p.until, wash: 1, hatch: 0.12, lift: 0 }); // its main colour until the picture arrives
+    new THREE.TextureLoader().load(p.url, (t) => {
+      t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+      mat.map = t; mat.color.set('#ffffff'); mat.needsUpdate = true;
+    });
+    const w = p.w ?? 0.5, h = w * p.ratio;
     g.add(framed(w, h, mat, paint(...p.frame), f, 0.026)); // (plain oak: at this size a grain only reads as dark lines)
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.025, depthWrite: false }));
     glass.position.z = 0.02; glass.raycast = () => {}; g.add(glass);
@@ -96,8 +88,6 @@ export function buildPosters(room) {
     g.position.set(s * (ROOM.hx - 0.004), mid, p.z);
     return { id: p.id, group: g, wall: p.wall, center: g.position.clone().add(new THREE.Vector3(-s * 0.015, 0, 0)), size: { w: w + 2 * f, h: h + 2 * f }, is: inside(g) };
   });
-  // the hand lettering wants the page's fonts: draw the Roland-Garros ones again once they are in
-  if (typeof document !== 'undefined' && document.fonts) Promise.all(HAND_FONTS.map((ft) => document.fonts.load(ft).catch(() => null))).then(() => redraw.forEach((r) => r()));
   return { posters, at: (o) => posters.find((p) => p.is(o)) };
 }
 
