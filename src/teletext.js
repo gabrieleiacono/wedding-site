@@ -91,7 +91,7 @@ export function buildPages(guests = [], missing = '', layout = LAYOUT.normal) {
     }
     msgPages.push(rows);
   }
-  const g600 = [...guestPages, ...msgPages].map((r) => [...r, E(), L(`SÌ: ${yes.length} ${yes.length === 1 ? 'persona' : 'persone'}`, Y), ...lines(['Si aggiorna da sola a ogni risposta.'], G)]);
+  const g600 = [...guestPages, ...msgPages].map((r) => [...r, E(), L(`SÌ: ${yes.length} ${yes.length === 1 ? 'persona' : 'persone'}`, Y)]);
 
   const up = (t) => t.toUpperCase();
   // `title` is the page's name on the coloured keys, on the screen and on the remote: a short Televideo-style
