@@ -12,6 +12,7 @@ const COLS = 40, ROWS = 25, CW = 20, CH = 24, RES = 2;
 // the left edge, as a real set's overscan would have it. FS is the font size of a normal row.
 const FONT = (px) => `500 ${px}px "IBM Plex Mono", monospace`, FS = 22, ADV = 0.6; // Plex Mono advances 0.6 em
 const MARGIN = 1;
+const AUTO_MS = 15000; // how long each guestbook subpage stays up before the next one (was 8 s)
 // SIZE: the body in 28 columns, rows 1.43 times taller, between the title bar (ends at row 4) and the fastext bar (row 23)
 const BIG_COLS = 28, BIG_CW = (COLS * CW) / BIG_COLS, BIG_CH = 34, BIG_ROWS = Math.floor((23 * CH - 4 * CH) / BIG_CH);
 const LAYOUT = {
@@ -135,7 +136,7 @@ export class Teletext {
     this.ctx = this.canvas.getContext('2d');
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.page = '100'; this.buf = ''; this.missing = ''; this.av = false; this.sub = 0;
+    this.page = '100'; this.buf = ''; this.missing = ''; this.av = false; this.sub = 0; this.autoFrom = performance.now();
     this.big = false; // SIZE: the body in bigger letters
     this.touch = false; // a touch screen: the hints talk about tapping, not about the arrow keys
     this.guests = [];
@@ -152,19 +153,25 @@ export class Teletext {
     const all = this.pages(), cur = all[this.page] || all['100'], n0 = cur.subs.length, at = this.subIndex(cur);
     this.big = on;
     const nw = this.pages(), n1 = (nw[this.page] || nw['100']).subs.length;
-    this.sub = cur.auto ? 0 : Math.min(n1 - 1, Math.floor(at * n1 / n0));
+    if (cur.auto) { this.sub = at; this.autoFrom = performance.now(); } else this.sub = Math.min(n1 - 1, Math.floor(at * n1 / n0));
     this.dirty = true; this.onChange();
   }
   /** Which subpage is on screen, of how many: the remote lights its ▶ while there is more to read. */
   subPos() { if (this.av) return { i: 0, n: 1, auto: false }; const all = this.pages(), p = all[this.page] || all['100']; return { i: this.subIndex(p), n: p.subs.length, auto: !!p.auto }; }
-  /** Which subpage of a page is on screen: pages that rotate by themselves (the guestbook) move every 8 s, the arrows move any page. */
+  /** Which subpage of a page is on screen: pages that rotate by themselves (the guestbook) move every AUTO_MS, counted from
+   *  when the page was opened or last moved by hand, so each subpage gets its full time; the arrows move any page. */
   subIndex(p) {
-    const n = p.subs.length, tick = p.auto ? Math.floor(performance.now() / 8000) : 0;
+    const n = p.subs.length, tick = p.auto ? Math.floor((performance.now() - this.autoFrom) / AUTO_MS) : 0;
     return (((tick + this.sub) % n) + n) % n;
   }
   subCount() { if (this.av) return 1; const all = this.pages(); return (all[this.page] || all['100']).subs.length; }
-  step(d) { if (this.av) return; this.sub += d; this.dirty = true; this.onChange(); }
-  go(p) { this.av = false; this.page = p; this.buf = ''; this.missing = ''; this.sub = 0; this.dirty = true; this.onChange(); }
+  step(d) {
+    if (this.av) return;
+    const p = this.pages()[this.page];
+    if (p?.auto) { this.sub = this.subIndex(p) + d; this.autoFrom = performance.now(); } else this.sub += d;
+    this.dirty = true; this.onChange();
+  }
+  go(p) { this.av = false; this.page = p; this.buf = ''; this.missing = ''; this.sub = 0; this.autoFrom = performance.now(); this.dirty = true; this.onChange(); }
   digit(d) {
     if (this.av) { this.av = false; }
     this.buf += d;
